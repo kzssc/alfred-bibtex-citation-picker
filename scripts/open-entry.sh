@@ -3,6 +3,13 @@
 
 LIBRARY="$bibtex_library_path"
 CITEKEY=$(echo "$*" | tr -d "\n")
+
+# BookOrbit books pass their BookOrbit page
+if [[ "$CITEKEY" == http*://* ]]; then
+	open "$CITEKEY"
+	return 0
+fi
+
 LINE_NO=$(grep -n "{$CITEKEY," "$LIBRARY" | head -n1 | cut -d':' -f1)
 
 if [[ "$open_entries_in" == "BibDesk" ]]; then

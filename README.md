@@ -82,8 +82,15 @@ Trigger the citation picker by typing the keyword `ct` in Alfred, or assign a gl
 If you use a [BookOrbit](https://github.com) server, this workflow integrates your book catalog directly into Alfred:
 - **Combined search**: When configured, BookOrbit results appear automatically in the citation picker after top BibTeX matches.
 - **Dedicated search**: Use the `bo` keyword (configurable) to search BookOrbit catalog items exclusively.
-- **BookOrbit actions**:
-    - <kbd>⏎</kbd>: Open the selected book, series, or author page in BookOrbit.
+- **Citing BookOrbit books**: Book results work like BibTeX entries in the citation picker:
+    - <kbd>⏎</kbd>, <kbd>⌥</kbd><kbd>⏎</kbd>, <kbd>⌘</kbd><kbd>⏎</kbd>, <kbd>⇧</kbd><kbd>⌘</kbd><kbd>⏎</kbd>, <kbd>⌘</kbd><kbd>⌥</kbd><kbd>⏎</kbd>: Cite, chain, cite with page number, inline citation, and formatted reference, exactly as for BibTeX entries.
+    - Each book gets a Better BibTeX-style citekey (`[auth:lower][year][shorttitle3_3]`, e.g. `tahzib2022PerfectionistTheoryJustice`). If that key already exists in your BibTeX library, the book is already in Zotero and the existing entry is cited.
+    - Otherwise, the first citation appends a `@book` entry to the BookOrbit bibliography (**BookOrbit .bib** setting; default `BookOrbit.bib` next to your BibTeX library). Add this file as a second bibliography in Pandoc/LaTeX so the keys resolve. The `bookorbit = {id}` field ties the entry to the book, so later citations reuse the same key.
+    - <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⏎</kbd>: Open or create a reading note in the literature note folder, named `Author Year Title.md` (e.g. `Tahzib 2022 A Perfectionist Theory of Justice.md`) with title, authors, year, citekey, and BookOrbit link in the front matter. 📓 marks books that have a note.
+    - <kbd>⇧</kbd><kbd>⏎</kbd>: Open the book in BookOrbit (the reference manager action).
+- **Series and author actions**:
+    - <kbd>⏎</kbd>: Open the selected series or author page in BookOrbit.
+- **All BookOrbit results**:
     - <kbd>⌃</kbd><kbd>⏎</kbd>: Open the direct web link.
     - <kbd>⌘</kbd><kbd>C</kbd>: Copy the item URL.
 - **Credential security**: Passwords are used only once to authenticate and generate tokens. Tokens are stored locally in Alfred's data directory. Credentials are excluded from workflow exports and git tracking.

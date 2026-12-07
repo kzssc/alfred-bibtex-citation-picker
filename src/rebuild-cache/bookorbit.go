@@ -34,7 +34,8 @@ const (
 	bibtexFirst = 5 // BookOrbit results go after this many BibTeX results
 )
 
-// Modifiers wired to citation actions in the citation picker; blocked for BookOrbit items.
+// Modifiers wired to citation-picker actions. Series/author results block all
+// of them; book results support the citation ones (see forCitationPicker).
 var citationMods = []string{"cmd", "alt", "shift", "fn", "cmd+shift", "alt+cmd", "ctrl+alt",
 	"ctrl+alt+cmd", "shift+ctrl+alt+cmd", "fn+cmd"}
 
@@ -479,7 +480,9 @@ func boItem(h boHit, base string) alfredMap {
 		if subtitle == "" {
 			subtitle = "Book"
 		}
-		return boLinkItem("📖 "+title, subtitle, base+"/book/"+id, "book-"+id)
+		item := boLinkItem("📖 "+title, subtitle, base+"/book/"+id, "book-"+id)
+		item["_book"] = h.item // used by forCitationPicker, stripped before output
+		return item
 	case "series":
 		parts := []string{"Series"}
 		if authors := strList(h.item["authors"]); len(authors) > 0 {
@@ -520,9 +523,79 @@ func boSearch(query string) ([]alfredMap, bool) {
 	return items, true
 }
 
+func stripInternal(items []alfredMap) []alfredMap {
+	for _, item := range items {
+		delete(item, "_book")
+	}
+	return items
+}
+
+// Book results act like BibTeX entries: arg is the citekey, so every citation
+// action works unchanged. The `bookorbit-ensure` step in front of those actions
+// writes the entry to BookOrbit.bib (see bookorbit_cite.go).
+func boBookForCitationPicker(item alfredMap, book map[string]any, libs boLibraries) {
+	link := str(item["arg"])
+	key, inLibrary := boCitekey(book, libs)
+	noteTitle := boNoteTitle(book)
+	bibtex := boBibtex(book, key)
+	if inLibrary {
+		bibtex = "" // cite the existing BibTeX entry, write nothing
+	}
+	vars := alfredMap{
+		"result_source":              "bookorbit-book",
+		"bookorbit_id":               fmt.Sprint(book["id"]),
+		"bookorbit_citekey":          key,
+		"bookorbit_bibtex":           bibtex,
+		"bookorbit_url":              link,
+		"bookorbit_note_title":       noteTitle,
+		"bookorbit_note_frontmatter": boNoteFrontmatter(book, key, link),
+	}
+	indicator := ""
+	if boNoteExists(noteTitle) {
+		indicator = " 📓"
+	}
+	item["title"] = str(item["title"]) + indicator
+	source := "BookOrbit · "
+	if inLibrary {
+		source = "BookOrbit (in BibTeX library) · "
+	}
+	item["subtitle"] = source + str(item["subtitle"])
+	item["arg"] = key
+	item["icon"] = alfredMap{"path": "icons/bookorbit.png"}
+	item["variables"] = vars
+	item["text"] = alfredMap{"copy": link, "largetype": boFullTitle(book) + "\n(citekey: " + key + ")"}
+
+	mod := func(arg, subtitle string) alfredMap {
+		return alfredMap{"valid": true, "arg": arg, "subtitle": subtitle, "variables": vars}
+	}
+	blocked := alfredMap{"valid": false, "subtitle": "⛔ Not available for BookOrbit books"}
+	mods := alfredMap{}
+	for _, m := range citationMods {
+		mods[m] = blocked
+	}
+	mods["cmd"] = mod(key, "⌘: Cite with page number · @"+key)
+	mods["alt"] = mod(key, "⌥: Add another citation · @"+key)
+	mods["cmd+shift"] = mod(key, "⇧⌘: Inline citation · @"+key)
+	mods["alt+cmd"] = mod(key, "⌘⌥: Paste formatted reference")
+	mods["ctrl+alt"] = mod(noteTitle, "⌃⌥: Open/create reading note · "+noteTitle+".md")
+	mods["shift"] = mod(link, "⇧: Open in BookOrbit")
+	mods["ctrl"] = mod(link, "⌃: Open URL – "+link)
+	item["mods"] = mods
+}
+
 // adapt items for display among the citation picker's BibTeX results
 func forCitationPicker(items []alfredMap) []alfredMap {
+	var libs *boLibraries
 	for _, item := range items {
+		if book, ok := item["_book"].(map[string]any); ok {
+			delete(item, "_book")
+			if libs == nil {
+				l := loadBoLibraries()
+				libs = &l
+			}
+			boBookForCitationPicker(item, book, *libs)
+			continue
+		}
 		if sub := str(item["subtitle"]); sub != "" {
 			item["subtitle"] = "BookOrbit · " + sub
 		} else {
@@ -547,7 +620,7 @@ func forCitationPicker(items []alfredMap) []alfredMap {
 // `c` keyword
 func searchBookOrbit(query string) {
 	items, _ := boSearch(query)
-	json.NewEncoder(os.Stdout).Encode(alfredMap{"items": items})
+	json.NewEncoder(os.Stdout).Encode(alfredMap{"items": stripInternal(items)})
 }
 
 // ---------------------------------------------------------------------------

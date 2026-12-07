@@ -795,10 +795,17 @@ func openLitNote(citekey string) {
 		litNoteFolder = filepath.Join(home, litNoteFolder[1:])
 	}
 
+	// BookOrbit books: note named "Author Year Title", arg is that name
+	template := "---\ntags: \naliases:\n---\n\n"
+	if t := os.Getenv("bookorbit_note_title"); t != "" && t == citekey {
+		if fm := os.Getenv("bookorbit_note_frontmatter"); fm != "" {
+			template = fm
+		}
+	}
+
 	notePath := filepath.Join(litNoteFolder, citekey+".md")
 
 	if !fileExists(notePath) {
-		template := "---\ntags: \naliases:\n---\n\n"
 		err := os.WriteFile(notePath, []byte(template), 0644)
 		if err != nil {
 			fmt.Printf("Failed to create note: %v\n", err)
@@ -846,6 +853,9 @@ func extractEntry(citekey string) {
 	extracted := extractFromSingleLibrary(libraryPath, citekey)
 	if extracted == "" && secondaryLibraryPath != "" {
 		extracted = extractFromSingleLibrary(secondaryLibraryPath, citekey)
+	}
+	if extracted == "" {
+		extracted = extractFromSingleLibrary(boBibPath(), citekey)
 	}
 
 	if extracted != "" {
@@ -935,6 +945,9 @@ func main() {
 			return
 		case "bookorbit":
 			searchBookOrbit(optionalArg(args, 2))
+			return
+		case "bookorbit-ensure":
+			boEnsureEntry(optionalArg(args, 2))
 			return
 		case "bookorbit-fetch":
 			fetchBookOrbitToCache(optionalArg(args, 2))
