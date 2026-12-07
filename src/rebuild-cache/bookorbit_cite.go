@@ -13,9 +13,8 @@ import (
 
 // Citing BookOrbit books like BibTeX entries.
 //
-// Each book result gets a readable citekey, "Author Year Title" with
-// underscores (León_2024_The_Map_in_the_Machine); books already in Zotero
-// (same Better BibTeX key in the library) cite the Zotero entry instead.
+// Each book result gets a Better-BibTeX-style citekey
+// ([auth:lower][year][shorttitle3_3], e.g. tahzib2022PerfectionistTheoryJustice).
 // The citation actions work as for BibTeX entries; the first time a book is
 // cited, its BibTeX entry is appended to the BookOrbit bibliography
 // (`bookorbit_bib_path`, default: BookOrbit.bib next to the main library), so
@@ -121,8 +120,7 @@ func boFullTitle(item map[string]any) string {
 	return title
 }
 
-// Better BibTeX key, only used to recognise books that are already in Zotero
-func boBBTKey(item map[string]any) string {
+func boCitekeyBase(item map[string]any) string {
 	var key strings.Builder
 	if authors := strList(item["authors"]); len(authors) > 0 {
 		family, _, _ := boSplitName(authors[0])
@@ -145,21 +143,6 @@ func boBBTKey(item map[string]any) string {
 		return "bookorbit" + fmt.Sprint(item["id"])
 	}
 	return key.String()
-}
-
-// Readable key: the reading-note name with underscores for spaces, e.g.
-// León_2024_The_Map_in_the_Machine (Pandoc and BibTeX reject spaces in keys,
-// even in @{…}).
-var boKeyUnsafe = regexp.MustCompile(`[^\p{L}\p{N}\s-]+`)
-
-func boCitekeyBase(item map[string]any) string {
-	name := strings.ReplaceAll(boNoteTitle(item), " & ", " and ")
-	name = strings.NewReplacer("'", "", "’", "", "‘", "").Replace(name)
-	key := strings.Join(strings.Fields(boKeyUnsafe.ReplaceAllString(name, " ")), "_")
-	if key == "" {
-		return "bookorbit_" + fmt.Sprint(item["id"])
-	}
-	return key
 }
 
 func boEntryIDPattern(id string) *regexp.Regexp {
@@ -210,14 +193,14 @@ func boCitekey(item map[string]any, libs boLibraries) (key string, inLibrary boo
 	if key := boExistingKey(libs.boBib, id); key != "" {
 		return key, false
 	}
-	if bbt := boBBTKey(item); libs.inMainLibraries(bbt) {
-		return bbt, true
-	}
 	base := boCitekeyBase(item)
+	if libs.inMainLibraries(base) {
+		return base, true
+	}
 	key = base
-	// another book with the same author, year and title: key_b, key_c, …
-	for i := 1; libs.keyTaken(key) && i < 26; i++ {
-		key = base + "_" + string(rune('a'+i))
+	// disambiguate like Better BibTeX: key, keya, keyb, …
+	for i := 0; libs.keyTaken(key) && i < 26; i++ {
+		key = base + string(rune('a'+i))
 	}
 	return key, false
 }
