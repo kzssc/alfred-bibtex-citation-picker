@@ -15,8 +15,8 @@ authors:
   - family-names: Grieser
     given-names: Christopher
     orcid: "https://orcid.org/0000-0002-0767-9496"
-version: "1.0"
-date-released: "2026-11-20"
+version: "1.1"
+date-released: "2026-12-07"
 repository-code: "https://github.com/kzssc/alfred-bibtex-citation-picker"
 keywords:
   - citation picker
